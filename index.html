@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SKY STACKER</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b1026;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+  #wrap{height:100%;display:grid;place-items:center}
+  canvas{background:linear-gradient(#172554,#0b1026 65%);border-radius:18px;box-shadow:0 24px 70px #0009;touch-action:none}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="540" height="800" aria-label="Sky Stacker game"></canvas></div>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const COLORS = ['#f472b6','#fb923c','#facc15','#4ade80','#38bdf8','#a78bfa'];
+let blocks, moving, score, best = Number(localStorage.getItem('sky-stacker-best') || 0), over, flash;
+
+function reset() {
+  blocks = [{ x: W/2 - 130, w: 260 }];
+  score = 0; over = false; flash = 0;
+  spawn();
+}
+function spawn() {
+  const top = blocks[blocks.length - 1];
+  moving = {
+    x: Math.random() < .5 ? 20 : W - 20 - top.w,
+    w: top.w,
+    dir: Math.random() < .5 ? 1 : -1,
+    speed: 2.2 + score * .16
+  };
+  if (moving.x > W/2) moving.dir = -1; else moving.dir = 1;
+}
+function drop() {
+  if (over) { reset(); return; }
+  const top = blocks[blocks.length - 1];
+  const left = Math.max(moving.x, top.x);
+  const right = Math.min(moving.x + moving.w, top.x + top.w);
+  const overlap = right - left;
+  if (overlap <= 0) {
+    over = true;
+    best = Math.max(best, score);
+    localStorage.setItem('sky-stacker-best', String(best));
+    return;
+  }
+  const perfect = Math.abs(moving.x - top.x) < 7;
+  blocks.push({ x: perfect ? top.x : left, w: perfect ? top.w : overlap });
+  score++;
+  flash = perfect ? 18 : 0;
+  spawn();
+}
+function blockY(i) {
+  const base = H - 92;
+  const lift = Math.max(0, blocks.length - 11) * 44;
+  return base - i * 44 + lift;
+}
+function drawBlock(x, y, w, i) {
+  ctx.fillStyle = COLORS[i % COLORS.length];
+  ctx.beginPath(); ctx.roundRect(x, y, w, 38, 9); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.28)';
+  ctx.beginPath(); ctx.roundRect(x + 8, y + 6, Math.max(12, w - 16), 8, 4); ctx.fill();
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.font = '900 54px system-ui';
+  ctx.fillText('SKY STACKER', W/2, 72);
+  ctx.font = '700 25px system-ui';
+  ctx.fillStyle = '#c7d2fe';
+  ctx.fillText(`SCORE ${score}   BEST ${best}`, W/2, 112);
+
+  // stars
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  for (let i = 0; i < 42; i++) {
+    const x = (i * 137) % W, y = 135 + ((i * 89) % 520);
+    ctx.fillRect(x, y, i % 5 === 0 ? 4 : 2, i % 5 === 0 ? 4 : 2);
+  }
+  blocks.forEach((b, i) => drawBlock(b.x, blockY(i), b.w, i));
+  if (!over) drawBlock(moving.x, blockY(blocks.length), moving.w, blocks.length);
+  if (flash > 0) {
+    ctx.font = '900 42px system-ui'; ctx.fillStyle = '#fde68a';
+    ctx.fillText('PERFECT!', W/2, 180); flash--;
+  }
+  ctx.font = '700 24px system-ui'; ctx.fillStyle = '#e0e7ff';
+  ctx.fillText(over ? 'GAME OVER — tap to restart' : 'Tap or press SPACE to drop', W/2, H - 28);
+}
+function tick() {
+  if (!over) {
+    moving.x += moving.dir * moving.speed;
+    if (moving.x < 8 || moving.x + moving.w > W - 8) {
+      moving.dir *= -1;
+      moving.x = Math.max(8, Math.min(W - 8 - moving.w, moving.x));
+    }
+  }
+  draw();
+  requestAnimationFrame(tick);
+}
+addEventListener('pointerdown', drop);
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); drop(); } });
+reset(); tick();
+</script>
+</body>
+</html>
